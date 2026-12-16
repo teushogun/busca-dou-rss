@@ -40,6 +40,7 @@ a{color:var(--c);font-weight:600}
 .err{color:#b00020}
 .ok{color:#1b7f3b}
 #rssbox small{display:block;color:var(--m);margin-top:6px;word-break:break-all}
+.per{display:grid;gap:8px}.per>button{background:#e6edfb;color:var(--c);border:1px solid #c9d6f3;padding:14px}
 .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .btns button{padding:10px 4px;font-size:.85rem}
 [hidden]{display:none!important}
@@ -82,18 +83,26 @@ a{color:var(--c);font-weight:600}
 </section>
 
 <section id="v-busca" hidden>
- <button class="back" data-go="menu">\u2190 Menu</button>
+ <button class="back" data-go="menu">\U0001F519 Menu Principal</button>
  <form id="f">
-  <h2 class="v">\U0001F50D Consultar Publicação</h2>
+  <h2 class="v">\U0001F50D Consultar Publicações</h2>
   <label for="q">Termos ou frases (separados por vírgula)</label>
   <input id="q" placeholder="ex.: concurso público, nomeação" required autocomplete="off">
   <div class="row r3">
    <div><label for="modo">Modo</label><select id="modo"><option value="qualquer">Qualquer termo</option><option value="todos">Todos os termos</option></select></div>
    <div><label for="secao">Seção</label><select id="secao"><option value="todas">Todas</option><option value="1">Seção 1</option><option value="2">Seção 2</option><option value="3">Seção 3</option></select></div>
   </div>
-  <div class="mt"><label for="data">Data</label><input type="date" id="data" min="2020-01-01"></div>
-  <button id="go" class="mt" type="submit">Pesquisar</button>
+  <p class="mt" style="margin-bottom:4px"><b>Escolha o período que deseja consultar:</b></p>
+  <div class="per">
+   <button type="submit" data-p="1">🗓️ 24h (hoje)</button>
+   <button type="submit" data-p="7">📆 7 dias</button>
+   <button type="submit" data-p="30">🗂️ 30 dias</button>
+   <button type="submit" data-p="365">📚 12 meses</button>
+   <button type="submit" data-p="0">♾️ Todo período</button>
+   <div><label for="data">ou uma data específica</label><div style="display:grid;grid-template-columns:1fr auto;gap:8px"><input type="date" id="data" min="2020-01-01"><button type="submit" data-p="d" style="width:auto;padding:12px 18px">Ir</button></div></div>
+  </div>
  </form>
+ <div id="prog" class="msg noprint" hidden></div>
  <div id="res"></div>
  <div id="rssbox" class="mt" hidden>
   <button class="sec" id="copy" type="button">\U0001F514 Copiar Link RSS para Notificações Diárias</button>
@@ -147,7 +156,7 @@ function render(){
  const a=load(),L=$('lista');
  if(!a.length){L.innerHTML='<div class="card msg">Nenhum termo cadastrado ainda.</div>';return}
  L.innerHTML=a.map((x,i)=>'<div class="card"><b>'+esc(x.q)+'</b><div class="meta">'+MOD[x.modo]+' · '+SEC[x.secao]+'</div>'+
-  '<div class="btns"><button data-a="b" data-i="'+i+'">\\u{1F50D} Buscar hoje</button>'+
+  '<div class="btns"><button data-a="b" data-i="'+i+'">\\u{1F50D} Consultar</button>'+
   '<button class="sec" data-a="r" data-i="'+i+'">\\u{1F514} Copiar RSS</button>'+
   '<button class="red" data-a="d" data-i="'+i+'">\\u{1F5D1} Excluir</button></div></div>').join('');
 }
@@ -156,37 +165,57 @@ $('lista').addEventListener('click',async e=>{
  const a=load(),i=+b.dataset.i,x=a[i];
  if(b.dataset.a==='d'){a.splice(i,1);save(a);count();render()}
  else if(b.dataset.a==='r'){await copiar(rssLink(x));const t=b.textContent;b.textContent='\\u2705 Copiado';setTimeout(()=>b.textContent=t,1800)}
- else{$('q').value=x.q;$('modo').value=x.modo;$('secao').value=x.secao;$('data').value=hoje;show('busca');$('f').requestSubmit()}
+ else{$('q').value=x.q;$('modo').value=x.modo;$('secao').value=x.secao;show('busca')}
 });
 async function copiar(u){try{await navigator.clipboard.writeText(u)}catch{const i=document.createElement('input');i.value=u;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove()}}
 
 /* consultar */
 $('data').value=hoje;$('data').max=hoje;
-function qs(rss){const p={q:$('q').value.trim(),modo:$('modo').value,secao:$('secao').value};
- if(!rss||$('data').value!==hoje)p.data=$('data').value||hoje; /* RSS diário sempre usa hoje */
+function qs(rss,d){const p={q:$('q').value.trim(),modo:$('modo').value,secao:$('secao').value};
+ if(!rss)p.data=d||hoje; /* RSS diário sempre usa hoje */
  return new URLSearchParams(p).toString()}
+let alvo='1',rodando=false,parar=false;
+document.querySelectorAll('.per button').forEach(b=>b.addEventListener('click',()=>{alvo=b.dataset.p}));
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();
- const go=$('go'),res=$('res');
- go.disabled=true;go.textContent='Buscando\\u2026';$('rssbox').hidden=true;
- res.innerHTML='<div class="msg">Consultando o INLABS\\u2026 a primeira busca do dia pode levar alguns segundos.</div>';
- try{
-  const r=await fetch('/api/buscar?'+qs());const d=await r.json();
-  if(!r.ok)throw new Error(d.erro||'Erro na busca');
-  const dt=d.data.split('-').reverse().join('/');
-  res.innerHTML=d.total?'<div class="msg">'+d.total+' matéria(s) em '+dt+
-    ' <button type="button" class="sec noprint" style="margin-top:8px" onclick="print()">\\u2B07 Salvar resultados em PDF</button></div>':
-   '<div class="msg">Nenhuma matéria encontrada em '+dt+' (sem edição nesse dia ou sem ocorrências).</div>';
-  d.resultados.forEach(i=>{
-   res.insertAdjacentHTML('beforeend','<article class="card item"><h3>'+esc(i.titulo)+'</h3>'+
-    '<div class="meta"><span class="tag">Seção '+esc(i.secao)+'</span>'+esc(i.orgao_completo||i.orgao)+'</div>'+
-    '<div class="snip">'+i.trecho+'</div>'+
-    '<p class="noprint" style="margin:10px 0 0"><a href="/materia?'+new URLSearchParams({id:i.id,data:d.data,secao:i.secao})+'" target="_blank">Ler matéria completa</a> · <a href="'+esc(i.link)+'" target="_blank" rel="noopener">Site oficial \\u2197</a></p></article>');
-  });
-  const url=location.origin+'/api/rss?'+qs(true);
-  $('rssurl').textContent=url;$('rssbox').hidden=false;
- }catch(err){res.innerHTML='<div class="msg err">'+esc(err.message)+'</div>'}
- go.disabled=false;go.textContent='Pesquisar';
+ if(rodando)return;
+ const per=alvo,res=$('res'),prog=$('prog');
+ const lim=per==='0'?4000:per==='d'?1:+per,dias=[];
+ const ini=new Date((per==='d'?($('data').value||hoje):hoje)+'T12:00:00Z');
+ for(let i=0;i<lim;i++){const d=new Date(ini-i*864e5),w=d.getUTCDay();
+  if(lim>30&&(w===0||w===6))continue; /* períodos longos: pula fins de semana */
+  dias.push(d.toISOString().slice(0,10))}
+ rodando=true;parar=false;$('rssbox').hidden=true;res.innerHTML='';prog.hidden=false;
+ document.querySelectorAll('.per button').forEach(b=>b.disabled=true);
+ let total=0,vazios=0,feitos=0,motivo='';
+ const stopBtn=' <button type="button" class="sec" id="stop" style="width:auto;padding:6px 14px">Parar</button>';
+ for(const dia of dias){
+  if(parar){motivo='Busca interrompida.';break}
+  const dt=dia.split('-').reverse().join('/');
+  prog.innerHTML='Consultando '+dt+' ('+(feitos+1)+'/'+(per==='0'?'\u221E':dias.length)+') \u2014 '+total+' achada(s)'+(lim>1?stopBtn:'');
+  if($('stop'))$('stop').onclick=()=>{parar=true};
+  try{
+   const r=await fetch('/api/buscar?'+qs(false,dia));const d=await r.json();
+   if(!r.ok)throw new Error(d.erro||'Erro na busca');
+   feitos++;
+   if(d.lidas===0){vazios++;if(lim>1&&vazios>=(lim>30?8:30)&&per!=='1'){motivo='O INLABS não tem edições mais antigas que '+dt+'.';break}}else vazios=0;
+   if(d.total){
+    total+=d.total;
+    res.insertAdjacentHTML('beforeend','<div class="msg" style="padding:6px"><b>📅 '+dt+'</b> \u2014 '+d.total+' matéria(s)</div>');
+    d.resultados.forEach(i=>{
+     res.insertAdjacentHTML('beforeend','<article class="card item"><h3>'+esc(i.titulo)+'</h3>'+
+      '<div class="meta"><span class="tag">Seção '+esc(i.secao)+'</span>'+esc(i.orgao_completo||i.orgao)+'</div>'+
+      '<div class="snip">'+i.trecho+'</div>'+
+      '<p class="noprint" style="margin:10px 0 0"><a href="/materia?'+new URLSearchParams({id:i.id,data:d.data,secao:i.secao})+'" target="_blank">Ler matéria completa</a> · <a href="'+esc(i.link)+'" target="_blank" rel="noopener">Site oficial \u2197</a></p></article>');
+    });
+   }
+  }catch(err){motivo='Erro: '+err.message;break}
+ }
+ rodando=false;
+ document.querySelectorAll('.per button').forEach(b=>b.disabled=false);
+ prog.innerHTML=(motivo?esc(motivo)+' ':'')+(total?'<b>'+total+' matéria(s)</b> em '+feitos+' dia(s) consultado(s). <button type="button" class="sec" style="width:auto;padding:6px 14px;margin-top:6px" onclick="print()">\u2B07 Salvar em PDF</button>':
+   'Nenhuma matéria encontrada em '+feitos+' dia(s) consultado(s) (sem edição ou sem ocorrências).');
+ $('rssurl').textContent=location.origin+'/api/rss?'+qs(true);$('rssbox').hidden=false;
 });
 $('copy').addEventListener('click',async()=>{
  const b=$('copy'),t=b.textContent;await copiar($('rssurl').textContent);

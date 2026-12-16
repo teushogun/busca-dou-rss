@@ -41,12 +41,13 @@ def api_buscar(q: str = Query(""), modo: str = "qualquer", secao: str = "todas",
     if not dou.parse_termos(q):
         return JSONResponse({"erro": "Informe ao menos um termo."}, status_code=400)
     try:
-        res = dou.buscar(q, modo, secao, data)
+        lidas = [0]
+        res = dou.buscar(q, modo, secao, data, lidas)
     except dou.InlabsErro as e:
         return JSONResponse({"erro": str(e)}, status_code=502)
     except Exception as e:  # rede, zip corrompido etc.
         return JSONResponse({"erro": f"Falha ao consultar o INLABS: {e}"}, status_code=502)
-    return {"data": data, "total": len(res), "resultados": res}
+    return {"data": data, "total": len(res), "lidas": lidas[0], "resultados": res}
 
 
 @app.get("/api/rss")

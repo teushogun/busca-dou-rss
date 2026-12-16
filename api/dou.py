@@ -116,6 +116,10 @@ def _baixar(data: str, edicao: str) -> list:
     else:
         artigos = []
     _cache[key] = {"ts": time.time(), "artigos": artigos}
+    # memória limitada: mantém só os 3 dias mais recentes consultados em cache
+    datas = sorted({k[0] for k in _cache}, reverse=True)
+    for k in [k for k in _cache if k[0] not in datas[:3] and k[0] != hoje()]:
+        _cache.pop(k, None)
     return artigos
 
 
@@ -167,14 +171,18 @@ def _snippet(texto: str, ntexto: str, termos_n: list, janela: int = 160) -> str:
     return ("…" if ini > 0 else "") + "".join(out) + ("…" if fim < len(texto) else "")
 
 
-def buscar(q: str, modo: str, secao: str, data: str | None = None) -> list:
+def buscar(q: str, modo: str, secao: str, data: str | None = None, lidas: list | None = None) -> list:
+    """lidas: lista de 1 item preenchida com o nº de matérias do dia (0 = sem edição)."""
+    lidas = lidas if lidas is not None else [0]
     termos = parse_termos(q)
     if not termos:
         return []
     termos_n = [_norm(t) for t in termos]
     todos = modo == "todos"
     achados = []
-    for a in carregar(secao, data):
+    base = carregar(secao, data)
+    lidas[0] = len(base)
+    for a in base:
         nt = _norm(a["titulo"] + " " + a["texto"])
         hits = [t in nt for t in termos_n]
         if (all(hits) if todos else any(hits)):
