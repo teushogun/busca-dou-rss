@@ -1,0 +1,196 @@
+PAGE = """<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b3d91">
+<title>Radar DOU</title>
+<style>
+:root{--c:#0b3d91;--bg:#f4f6fb;--t:#1b2333;--m:#5b6577;--b:#dde2ee}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--c);color:#fff;padding:20px 16px}
+header h1{margin:0;font-size:1.6rem;letter-spacing:.3px;cursor:pointer}
+header p{margin:2px 0 0;opacity:.85;font-size:.9rem}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card,form{background:#fff;border:1px solid var(--b);border-radius:12px;padding:16px;box-shadow:0 1px 3px #0001}
+label{display:block;font-size:.8rem;font-weight:600;color:var(--m);margin:0 0 4px}
+input,select,button{font:inherit;width:100%;padding:12px;border:1px solid var(--b);border-radius:10px;background:#fff;color:var(--t)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:480px){.row.r3{grid-template-columns:1fr}}
+button{background:var(--c);color:#fff;border:0;font-weight:600;cursor:pointer}
+button:disabled{opacity:.6}
+button.sec{background:#fff;color:var(--c);border:2px solid var(--c)}
+button.red{background:#fff;color:#b00020;border:2px solid #b00020}
+.mt{margin-top:16px}
+/* menu */
+.menu h2{margin:0 0 10px;font-size:1.2rem}
+.menu p{margin:6px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.grid button{padding:18px 8px;background:#e6edfb;color:var(--c);border:1px solid #c9d6f3;font-size:1rem}
+.grid button:active{background:#d4e0fa}
+.back{width:auto;background:none;color:var(--c);padding:6px 0;margin-bottom:10px;font-weight:600}
+h2.v{margin:0 0 12px;font-size:1.2rem}
+#res{margin-top:16px;display:grid;gap:12px}
+.item h3{margin:0 0 6px;font-size:1.02rem}
+.meta{font-size:.82rem;color:var(--m);margin-bottom:8px}
+.tag{display:inline-block;background:#e6edfb;color:var(--c);border-radius:6px;padding:1px 8px;font-weight:600;margin-right:6px}
+.snip{font-size:.92rem;word-break:break-word}
+mark{background:#ffe27a;padding:0 2px;border-radius:3px}
+a{color:var(--c);font-weight:600}
+.msg{text-align:center;color:var(--m);padding:16px}
+.err{color:#b00020}
+.ok{color:#1b7f3b}
+#rssbox small{display:block;color:var(--m);margin-top:6px;word-break:break-all}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.btns button{padding:10px 4px;font-size:.85rem}
+[hidden]{display:none!important}
+@media print{header,form,#rssbox,.noprint,.back{display:none!important}.card{box-shadow:none;break-inside:avoid}}
+</style></head><body>
+<header><h1 id="home">\U0001F4E1 Radar DOU</h1><p>Diário Oficial da União em tempo real</p></header>
+<main>
+
+<section id="v-menu" class="card menu">
+ <h2>\U0001F3DB\uFE0F Menu Principal - Radar DOU</h2>
+ <p>\U0001F4CA Seus termos: <b id="cnt">0/5</b></p>
+ <p>\U0001F3AF Escolha uma opção:</p>
+ <div class="grid">
+  <button data-go="cad">\u2795 Cadastrar Termo</button>
+  <button data-go="lista">\U0001F4CB Meus Termos</button>
+  <button data-go="busca">\U0001F50D Consultar Publicação</button>
+  <button data-go="ajuda">\u2753 Ajuda</button>
+ </div>
+</section>
+
+<section id="v-cad" hidden>
+ <button class="back" data-go="menu">\u2190 Menu</button>
+ <form id="fc">
+  <h2 class="v">\u2795 Cadastrar Termo</h2>
+  <label for="cq">Termo ou frase (use vírgula para vários)</label>
+  <input id="cq" placeholder="ex.: concurso público, nomeação" required autocomplete="off">
+  <div class="row r3">
+   <div><label for="cmodo">Modo</label><select id="cmodo"><option value="qualquer">Qualquer termo</option><option value="todos">Todos os termos</option></select></div>
+   <div><label for="csecao">Seção</label><select id="csecao"><option value="todas">Todas</option><option value="1">Seção 1</option><option value="2">Seção 2</option><option value="3">Seção 3</option></select></div>
+  </div>
+  <button class="mt" type="submit">Salvar</button>
+  <div id="cmsg" class="msg"></div>
+ </form>
+</section>
+
+<section id="v-lista" hidden>
+ <button class="back" data-go="menu">\u2190 Menu</button>
+ <h2 class="v">\U0001F4CB Meus Termos <span id="cnt2" style="color:var(--m);font-weight:400"></span></h2>
+ <div id="lista" style="display:grid;gap:12px"></div>
+</section>
+
+<section id="v-busca" hidden>
+ <button class="back" data-go="menu">\u2190 Menu</button>
+ <form id="f">
+  <h2 class="v">\U0001F50D Consultar Publicação</h2>
+  <label for="q">Termos ou frases (separados por vírgula)</label>
+  <input id="q" placeholder="ex.: concurso público, nomeação" required autocomplete="off">
+  <div class="row r3">
+   <div><label for="modo">Modo</label><select id="modo"><option value="qualquer">Qualquer termo</option><option value="todos">Todos os termos</option></select></div>
+   <div><label for="secao">Seção</label><select id="secao"><option value="todas">Todas</option><option value="1">Seção 1</option><option value="2">Seção 2</option><option value="3">Seção 3</option></select></div>
+  </div>
+  <div class="mt"><label for="data">Data</label><input type="date" id="data" min="2020-01-01"></div>
+  <button id="go" class="mt" type="submit">Pesquisar</button>
+ </form>
+ <div id="res"></div>
+ <div id="rssbox" class="mt" hidden>
+  <button class="sec" id="copy" type="button">\U0001F514 Copiar Link RSS para Notificações Diárias</button>
+  <small id="rssurl"></small>
+ </div>
+</section>
+
+<section id="v-ajuda" class="card" hidden>
+ <button class="back" data-go="menu">\u2190 Menu</button>
+ <h2 class="v">\u2753 Ajuda</h2>
+ <p><b>Cadastrar Termo:</b> guarde até 5 termos para consultar com um toque (ficam salvos neste aparelho).</p>
+ <p><b>Meus Termos:</b> busque o DOU de hoje, copie o link RSS ou exclua cada termo.</p>
+ <p><b>Consultar Publicação:</b> pesquisa livre em qualquer data, com leitura da matéria completa e PDF.</p>
+ <p><b>RSS:</b> cole o link copiado em um leitor de feeds (Feedly, Inoreader…) para receber avisos diários.</p>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MAX=5, KEY='radar_termos';
+const SEC={todas:'Todas as seções','1':'Seção 1','2':'Seção 2','3':'Seção 3'}, MOD={qualquer:'Qualquer termo',todos:'Todos os termos'};
+const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return []}};
+const save=a=>localStorage.setItem(KEY,JSON.stringify(a));
+
+function show(v){
+ ['menu','cad','lista','busca','ajuda'].forEach(n=>$('v-'+n).hidden=n!==v);
+ if(v==='menu'||v==='lista')count();
+ if(v==='lista')render();
+ window.scrollTo(0,0);
+}
+function count(){const n=load().length;$('cnt').textContent=n+'/'+MAX;$('cnt2').textContent=n+'/'+MAX}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
+$('home').onclick=()=>show('menu');
+
+/* cadastrar */
+$('fc').addEventListener('submit',e=>{
+ e.preventDefault();
+ const a=load(),m=$('cmsg');
+ if(a.length>=MAX){m.className='msg err';m.textContent='Limite de '+MAX+' termos atingido. Exclua algum em Meus Termos.';return}
+ const q=$('cq').value.trim();
+ if(a.some(x=>x.q.toLowerCase()===q.toLowerCase()&&x.modo===$('cmodo').value&&x.secao===$('csecao').value)){m.className='msg err';m.textContent='Esse termo já está cadastrado.';return}
+ a.push({q,modo:$('cmodo').value,secao:$('csecao').value});save(a);count();
+ m.className='msg ok';m.textContent='\\u2705 Termo salvo! ('+a.length+'/'+MAX+')';$('cq').value='';
+});
+
+/* meus termos */
+function rssLink(x){return location.origin+'/api/rss?'+new URLSearchParams({q:x.q,modo:x.modo,secao:x.secao})}
+function render(){
+ const a=load(),L=$('lista');
+ if(!a.length){L.innerHTML='<div class="card msg">Nenhum termo cadastrado ainda.</div>';return}
+ L.innerHTML=a.map((x,i)=>'<div class="card"><b>'+esc(x.q)+'</b><div class="meta">'+MOD[x.modo]+' · '+SEC[x.secao]+'</div>'+
+  '<div class="btns"><button data-a="b" data-i="'+i+'">\\u{1F50D} Buscar hoje</button>'+
+  '<button class="sec" data-a="r" data-i="'+i+'">\\u{1F514} Copiar RSS</button>'+
+  '<button class="red" data-a="d" data-i="'+i+'">\\u{1F5D1} Excluir</button></div></div>').join('');
+}
+$('lista').addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-a]');if(!b)return;
+ const a=load(),i=+b.dataset.i,x=a[i];
+ if(b.dataset.a==='d'){a.splice(i,1);save(a);count();render()}
+ else if(b.dataset.a==='r'){await copiar(rssLink(x));const t=b.textContent;b.textContent='\\u2705 Copiado';setTimeout(()=>b.textContent=t,1800)}
+ else{$('q').value=x.q;$('modo').value=x.modo;$('secao').value=x.secao;$('data').value=hoje;show('busca');$('f').requestSubmit()}
+});
+async function copiar(u){try{await navigator.clipboard.writeText(u)}catch{const i=document.createElement('input');i.value=u;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove()}}
+
+/* consultar */
+$('data').value=hoje;$('data').max=hoje;
+function qs(rss){const p={q:$('q').value.trim(),modo:$('modo').value,secao:$('secao').value};
+ if(!rss||$('data').value!==hoje)p.data=$('data').value||hoje; /* RSS diário sempre usa hoje */
+ return new URLSearchParams(p).toString()}
+$('f').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const go=$('go'),res=$('res');
+ go.disabled=true;go.textContent='Buscando\\u2026';$('rssbox').hidden=true;
+ res.innerHTML='<div class="msg">Consultando o INLABS\\u2026 a primeira busca do dia pode levar alguns segundos.</div>';
+ try{
+  const r=await fetch('/api/buscar?'+qs());const d=await r.json();
+  if(!r.ok)throw new Error(d.erro||'Erro na busca');
+  const dt=d.data.split('-').reverse().join('/');
+  res.innerHTML=d.total?'<div class="msg">'+d.total+' matéria(s) em '+dt+
+    ' <button type="button" class="sec noprint" style="margin-top:8px" onclick="print()">\\u2B07 Salvar resultados em PDF</button></div>':
+   '<div class="msg">Nenhuma matéria encontrada em '+dt+' (sem edição nesse dia ou sem ocorrências).</div>';
+  d.resultados.forEach(i=>{
+   res.insertAdjacentHTML('beforeend','<article class="card item"><h3>'+esc(i.titulo)+'</h3>'+
+    '<div class="meta"><span class="tag">Seção '+esc(i.secao)+'</span>'+esc(i.orgao_completo||i.orgao)+'</div>'+
+    '<div class="snip">'+i.trecho+'</div>'+
+    '<p class="noprint" style="margin:10px 0 0"><a href="/materia?'+new URLSearchParams({id:i.id,data:d.data,secao:i.secao})+'" target="_blank">Ler matéria completa</a> · <a href="'+esc(i.link)+'" target="_blank" rel="noopener">Site oficial \\u2197</a></p></article>');
+  });
+  const url=location.origin+'/api/rss?'+qs(true);
+  $('rssurl').textContent=url;$('rssbox').hidden=false;
+ }catch(err){res.innerHTML='<div class="msg err">'+esc(err.message)+'</div>'}
+ go.disabled=false;go.textContent='Pesquisar';
+});
+$('copy').addEventListener('click',async()=>{
+ const b=$('copy'),t=b.textContent;await copiar($('rssurl').textContent);
+ b.textContent='\\u2705 Link copiado!';setTimeout(()=>b.textContent=t,2000);
+});
+count();
+</script></body></html>"""
