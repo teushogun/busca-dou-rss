@@ -17,6 +17,16 @@ MODOS = {"qualquer", "todos"}
 SECOES = {"todas", "1", "2", "3"}
 
 
+def _data(d):
+    """Valida AAAA-MM-DD; vazio/ inválido/futuro -> hoje."""
+    h = dou.hoje()
+    try:
+        datetime.strptime(d or "", "%Y-%m-%d")
+    except ValueError:
+        return h
+    return min(d, h)
+
+
 def _params(q, modo, secao):
     modo = modo if modo in MODOS else "qualquer"
     secao = secao if secao in SECOES else "todas"
@@ -24,23 +34,24 @@ def _params(q, modo, secao):
 
 
 @app.get("/api/buscar")
-def api_buscar(q: str = Query(""), modo: str = "qualquer", secao: str = "todas"):
+def api_buscar(q: str = Query(""), modo: str = "qualquer", secao: str = "todas", data: str = ""):
     q, modo, secao = _params(q, modo, secao)
+    data = _data(data)
     if not dou.parse_termos(q):
         return JSONResponse({"erro": "Informe ao menos um termo."}, status_code=400)
     try:
-        res = dou.buscar(q, modo, secao)
+        res = dou.buscar(q, modo, secao, data)
     except dou.InlabsErro as e:
         return JSONResponse({"erro": str(e)}, status_code=502)
     except Exception as e:  # rede, zip corrompido etc.
         return JSONResponse({"erro": f"Falha ao consultar o INLABS: {e}"}, status_code=502)
-    return {"data": dou.hoje(), "total": len(res), "resultados": res}
+    return {"data": data, "total": len(res), "resultados": res}
 
 
 @app.get("/api/rss")
-def api_rss(request: Request, q: str = Query(""), modo: str = "qualquer", secao: str = "todas"):
+def api_rss(request: Request, q: str = Query(""), modo: str = "qualquer", secao: str = "todas", data: str = ""):
     q, modo, secao = _params(q, modo, secao)
-    data = dou.hoje()
+    data = _data(data)
     self_url = str(request.url)
     itens, erro = [], None
     if dou.parse_termos(q):
@@ -72,6 +83,33 @@ def api_rss(request: Request, q: str = Query(""), modo: str = "qualquer", secao:
     return Response("\n".join(out), media_type="application/rss+xml; charset=utf-8")
 
 
+@app.get("/materia", response_class=HTMLResponse)
+def materia(id: str, data: str = "", secao: str = "todas"):
+    data = _data(data)
+    secao = secao if secao in SECOES else "todas"
+    try:
+        art = next((a for a in dou.carregar(secao, data) if str(a["id"]) == id), None)
+    except Exception as e:
+        return HTMLResponse(f"<p>Erro: {xesc(str(e))}</p>", status_code=502)
+    if not art:
+        return HTMLResponse("<p>Matéria não encontrada.</p>", status_code=404)
+    paras = "".join(f"<p>{xesc(p)}</p>" for p in art["paragrafos"])
+    return MATERIA.format(titulo=xesc(art["titulo"]), orgao=xesc(art["orgao_completo"]),
+                          secao=xesc(art["secao"]), data="/".join(reversed(data.split("-"))),
+                          link=xesc(art["link"], {'"': "&quot;"}), corpo=paras)
+
+
+MATERIA = """<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{titulo}</title>
+<style>body{{font:16px/1.6 Georgia,serif;max-width:760px;margin:0 auto;padding:16px;color:#1b2333}}
+.m{{font:.85rem system-ui;color:#5b6577}}button,a.b{{font:600 .95rem system-ui;padding:10px 14px;border-radius:10px;border:2px solid #0b3d91;
+background:#fff;color:#0b3d91;cursor:pointer;text-decoration:none;display:inline-block;margin:0 6px 8px 0}}
+@media print{{.no{{display:none}}}}</style></head><body>
+<div class="no"><a class="b" href="javascript:history.length>1?history.back():location.href='/'">← Voltar</a>
+<button onclick="print()">⬇ Baixar PDF</button><a class="b" href="{link}" target="_blank" rel="noopener">Site oficial ↗</a></div>
+<div class="m">DOU · Seção {secao} · {data} · {orgao}</div><h2>{titulo}</h2>{corpo}</body></html>"""
+
+
 @app.get("/api/index", response_class=HTMLResponse, include_in_schema=False)
 @app.get("/api/index.py", response_class=HTMLResponse, include_in_schema=False)
 @app.get("/", response_class=HTMLResponse)
@@ -96,6 +134,7 @@ form,.card{background:#fff;border:1px solid var(--b);border-radius:12px;padding:
 label{display:block;font-size:.8rem;font-weight:600;color:var(--m);margin:0 0 4px}
 input,select,button{font:inherit;width:100%;padding:12px;border:1px solid var(--b);border-radius:10px;background:#fff}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media print{header,form,#rssbox,.noprint{display:none!important}.card{box-shadow:none;break-inside:avoid}}
 @media(max-width:480px){.row{grid-template-columns:1fr}}
 button{background:var(--c);color:#fff;border:0;font-weight:600;cursor:pointer;margin-top:16px}
 button:disabled{opacity:.6}
@@ -120,6 +159,8 @@ a{color:var(--c);font-weight:600}
  <div class="row">
   <div><label for="modo">Modo</label>
    <select id="modo"><option value="qualquer">Qualquer termo</option><option value="todos">Todos os termos</option></select></div>
+  <div><label for="data">Data</label>
+   <input type="date" id="data" min="2020-01-01"></div>
   <div><label for="secao">Seção</label>
    <select id="secao"><option value="todas">Todas</option><option value="1">Seção 1</option><option value="2">Seção 2</option><option value="3">Seção 3</option></select></div>
  </div>
@@ -134,7 +175,11 @@ a{color:var(--c);font-weight:600}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function qs(){return new URLSearchParams({q:$('q').value.trim(),modo:$('modo').value,secao:$('secao').value}).toString()}
+const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
+$('data').value=hoje;$('data').max=hoje;
+function qs(rss){const p={q:$('q').value.trim(),modo:$('modo').value,secao:$('secao').value};
+ if(!rss||$('data').value!==hoje)p.data=$('data').value||hoje; // RSS diário sempre usa "hoje"
+ return new URLSearchParams(p).toString()}
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();
  const go=$('go'),res=$('res');
@@ -143,15 +188,16 @@ $('f').addEventListener('submit',async e=>{
  try{
   const r=await fetch('/api/buscar?'+qs());const d=await r.json();
   if(!r.ok)throw new Error(d.erro||'Erro na busca');
-  res.innerHTML=d.total?'<div class="msg">'+d.total+' matéria(s) em '+d.data.split('-').reverse().join('/')+'</div>':
-   '<div class="msg">Nenhuma matéria encontrada hoje para esses termos.</div>';
+  res.innerHTML=d.total?'<div class="msg">'+d.total+' matéria(s) em '+d.data.split('-').reverse().join('/')+
+    ' <button type="button" class="sec noprint" style="margin-top:8px" onclick="print()">⬇ Salvar resultados em PDF</button></div>':
+   '<div class="msg">Nenhuma matéria encontrada em '+d.data.split('-').reverse().join('/')+' (sem edição nesse dia ou sem ocorrências).</div>';
   d.resultados.forEach(i=>{
    res.insertAdjacentHTML('beforeend','<article class="card"><h3>'+esc(i.titulo)+'</h3>'+
     '<div class="meta"><span class="tag">Seção '+esc(i.secao)+'</span>'+esc(i.orgao_completo||i.orgao)+'</div>'+
     '<div class="snip">'+i.trecho+'</div>'+
-    '<p style="margin:10px 0 0"><a href="'+esc(i.link)+'" target="_blank" rel="noopener">Ver no site oficial ↗</a></p></article>');
+    '<p class="noprint" style="margin:10px 0 0"><a href="/materia?'+new URLSearchParams({id:i.id,data:d.data,secao:i.secao})+'" target="_blank">Ler matéria completa</a> · <a href="'+esc(i.link)+'" target="_blank" rel="noopener">Site oficial ↗</a></p></article>');
   });
-  const url=location.origin+'/api/rss?'+qs();
+  const url=location.origin+'/api/rss?'+qs(true);
   $('rssurl').textContent=url;$('rssbox').hidden=false;
  }catch(err){res.innerHTML='<div class="msg err">'+esc(err.message)+'</div>'}
  go.disabled=false;go.textContent='Pesquisar';

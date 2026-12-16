@@ -76,7 +76,9 @@ def _parse_zip(blob: bytes) -> list:
                 titulo = g("Identifica") or g("Titulo") or g("Ementa") or a.get("name", "")
                 texto = " ".join(x for x in (g("Ementa"), g("Texto")) if x)
                 link = a.get("pdfPage") or ""
+                paras = [_limpar(x) for x in re.split(r"</p>", a.findtext("body/Texto") or "", flags=re.I)]
                 artigos.append({
+                    "paragrafos": [x for x in paras if x][:400],
                     "titulo": titulo or a.get("name", "(sem título)"),
                     "orgao": (a.get("artCategory") or "").split("/")[0].strip(),
                     "orgao_completo": (a.get("artCategory") or "").replace("/", " › "),
