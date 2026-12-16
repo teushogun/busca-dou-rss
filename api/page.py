@@ -186,6 +186,10 @@ $('f').addEventListener('submit',async e=>{
   if(lim>30&&(w===0||w===6))continue; /* períodos longos: pula fins de semana */
   dias.push(d.toISOString().slice(0,10))}
  rodando=true;parar=false;$('rssbox').hidden=true;res.innerHTML='';prog.hidden=false;
+ const SECO={todas:'todos','1':'do1','2':'do2','3':'do3'}[$('secao').value];
+ const ex={'30':'mes','365':'ano'}[per];
+ const oficial=ex?'<div class="msg noprint" style="padding:6px">\u26A1 Mais rápido: <a target="_blank" rel="noopener" href="https://www.in.gov.br/consulta/-/buscar/dou?'+new URLSearchParams({q:'"'+$('q').value.trim()+'"',s:SECO,exactDate:ex,sortType:'0'})+'">pesquisar este período no site oficial do DOU \u2197</a></div>':'';
+ res.innerHTML=oficial;
  document.querySelectorAll('.per button').forEach(b=>b.disabled=true);
  let total=0,vazios=0,feitos=0,motivo='';
  const stopBtn=' <button type="button" class="sec" id="stop" style="width:auto;padding:6px 14px">Parar</button>';
