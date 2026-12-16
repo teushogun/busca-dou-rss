@@ -72,6 +72,8 @@ def api_rss(request: Request, q: str = Query(""), modo: str = "qualquer", secao:
     return Response("\n".join(out), media_type="application/rss+xml; charset=utf-8")
 
 
+@app.get("/api/index", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/api/index.py", response_class=HTMLResponse, include_in_schema=False)
 @app.get("/", response_class=HTMLResponse)
 def home():
     return PAGE
